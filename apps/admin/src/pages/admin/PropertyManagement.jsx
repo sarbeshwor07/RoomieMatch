@@ -3,39 +3,43 @@ import { Link } from "react-router-dom";
 import { useProperties } from "@shared/hooks/useProperties";
 import Input from "@shared/components/common/Input";
 import StatusBadge from "@shared/components/common/StatusBadge";
-import Button from "@shared/components/common/Button";
 
 export const PropertyManagement = () => {
-  const { properties, setProperties, deleteProperty, verifyProperty } = useProperties();
+  const { properties, loading, error, deleteProperty, verifyProperty } = useProperties();
   const [search, setSearch] = useState("");
+  const [actionId, setActionId] = useState(null);
 
-  const handleDelete = (propId) => {
-    if (window.confirm("Are you sure you want to remove this property registry?")) {
-      deleteProperty(propId);
+  const handleDelete = async (propId) => {
+    if (!window.confirm("Remove this property listing permanently?")) return;
+    setActionId(propId);
+    try {
+      await deleteProperty(propId);
+    } catch (err) {
+      alert(err.message || "Failed to delete property.");
+    } finally {
+      setActionId(null);
     }
   };
 
-  const handleToggleVerify = (propId, currentVerify) => {
-    setProperties((prev) =>
-      prev.map((p) => {
-        if (p.id === propId) {
-          return { ...p, isVerified: !currentVerify };
-        }
-        return p;
-      })
-    );
+  const handleToggleVerify = async (propId, currentlyVerified) => {
+    setActionId(propId);
+    try {
+      await verifyProperty(propId, !currentlyVerified);
+    } catch (err) {
+      alert(err.message || "Failed to update verification.");
+    } finally {
+      setActionId(null);
+    }
   };
 
   const filteredProps = properties.filter((p) => {
-    if (search) {
-      const q = search.toLowerCase();
-      return (
-        p.title.toLowerCase().includes(q) ||
-        p.address.toLowerCase().includes(q) ||
-        p.city.toLowerCase().includes(q)
-      );
-    }
-    return true;
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (
+      p.title.toLowerCase().includes(q) ||
+      p.address.toLowerCase().includes(q) ||
+      (p.city || "").toLowerCase().includes(q)
+    );
   });
 
   return (
@@ -58,13 +62,20 @@ export const PropertyManagement = () => {
         />
       </section>
 
+      {error && (
+        <div className="bg-error-container/20 border border-error/40 text-error p-3 rounded-lg text-sm flex items-center gap-2">
+          <span className="material-symbols-outlined text-sm">warning</span>
+          {error}
+        </div>
+      )}
+
       {/* Registry Table */}
       <div className="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-outline-variant/60">
             <thead className="bg-surface-container-low text-label-md font-label-md text-on-surface-variant uppercase tracking-wider text-left">
               <tr>
-                <th className="px-6 py-4">Listing details</th>
+                <th className="px-6 py-4">Listing Details</th>
                 <th className="px-6 py-4">Address</th>
                 <th className="px-6 py-4">Rent Price</th>
                 <th className="px-6 py-4">Status</th>
@@ -73,53 +84,73 @@ export const PropertyManagement = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/60 bg-surface-container-lowest font-body-md text-body-md text-on-surface">
-              {filteredProps.length === 0 ? (
+              {loading ? (
                 <tr>
                   <td colSpan="6" className="px-6 py-8 text-center text-on-surface-variant">
-                    No properties registered in system.
+                    <span className="material-symbols-outlined text-[18px] animate-spin mr-2">progress_activity</span>
+                    Loading properties...
+                  </td>
+                </tr>
+              ) : filteredProps.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="px-6 py-8 text-center text-on-surface-variant">
+                    No properties found.
                   </td>
                 </tr>
               ) : (
-                filteredProps.map((p) => (
-                  <tr key={p.id} className="hover:bg-surface-container/20">
-                    <td className="px-6 py-4 flex items-center gap-3">
-                      <Link to={`/admin/properties/${p.id}`} className="flex items-center gap-3 hover:opacity-80">
-                        <img src={p.images[0]} alt={p.title} className="w-12 h-10 object-cover rounded border border-outline-variant/60" />
-                        <div>
-                          <span className="font-bold block truncate max-w-xs">{p.title}</span>
-                          <span className="text-xs text-outline font-semibold">Owner ID: {p.ownerId.toUpperCase()}</span>
-                        </div>
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 text-on-surface-variant truncate max-w-xs">{p.address}</td>
-                    <td className="px-6 py-4 font-bold text-primary">${p.price}/mo</td>
-                    <td className="px-6 py-4">
-                      <StatusBadge status={p.status} />
-                    </td>
-                    <td className="px-6 py-4">
-                      <StatusBadge status={p.isVerified ? "verified" : "unverified"} />
-                    </td>
-                    <td className="px-6 py-4 text-right space-x-2">
-                      <button
-                        onClick={() => handleToggleVerify(p.id, p.isVerified)}
-                        className={`px-3 py-1.5 border rounded-lg text-xs font-bold transition-all ${
-                          p.isVerified
-                            ? "border-outline text-outline hover:bg-surface-container-high"
-                            : "border-primary text-primary hover:bg-primary-container/10"
-                        }`}
-                      >
-                        {p.isVerified ? "Revoke Verification" : "Approve Listing"}
-                      </button>
-
-                      <button
-                        onClick={() => handleDelete(p.id)}
-                        className="px-3 py-1.5 border border-error/40 text-error rounded-lg text-xs font-bold hover:bg-error-container/10 transition-colors"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                filteredProps.map((p) => {
+                  const busy = actionId === p.id;
+                  const primaryImage = Array.isArray(p.images) ? p.images[0] : null;
+                  return (
+                    <tr key={p.id} className="hover:bg-surface-container/20">
+                      <td className="px-6 py-4">
+                        <Link to={`/admin/properties/${p.id}`} className="flex items-center gap-3 hover:opacity-80">
+                          {primaryImage && (
+                            <img
+                              src={primaryImage}
+                              alt={p.title}
+                              className="w-12 h-10 object-cover rounded border border-outline-variant/60 shrink-0"
+                            />
+                          )}
+                          <div>
+                            <span className="font-bold block truncate max-w-xs">{p.title}</span>
+                            <span className="text-xs text-outline font-semibold">
+                              Owner ID: {(p.ownerId || "").toUpperCase()}
+                            </span>
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="px-6 py-4 text-on-surface-variant truncate max-w-xs">{p.address}</td>
+                      <td className="px-6 py-4 font-bold text-primary">${p.price}/mo</td>
+                      <td className="px-6 py-4">
+                        <StatusBadge status={p.status} />
+                      </td>
+                      <td className="px-6 py-4">
+                        <StatusBadge status={p.isVerified ? "verified" : "unverified"} />
+                      </td>
+                      <td className="px-6 py-4 text-right space-x-2">
+                        <button
+                          onClick={() => handleToggleVerify(p.id, p.isVerified)}
+                          disabled={busy}
+                          className={`px-3 py-1.5 border rounded-lg text-xs font-bold transition-all disabled:opacity-50 ${
+                            p.isVerified
+                              ? "border-outline text-outline hover:bg-surface-container-high"
+                              : "border-primary text-primary hover:bg-primary-container/10"
+                          }`}
+                        >
+                          {busy ? "..." : p.isVerified ? "Revoke" : "Approve"}
+                        </button>
+                        <button
+                          onClick={() => handleDelete(p.id)}
+                          disabled={busy}
+                          className="px-3 py-1.5 border border-error/40 text-error rounded-lg text-xs font-bold hover:bg-error-container/10 transition-colors disabled:opacity-50"
+                        >
+                          {busy ? "..." : "Delete"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

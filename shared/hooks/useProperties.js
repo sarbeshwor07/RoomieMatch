@@ -1,62 +1,86 @@
 import { useState, useEffect } from "react";
-import { mockProperties } from "../data/mockProperties";
+import {
+  apiGetProperties,
+  apiAddProperty,
+  apiEditProperty,
+  apiDeleteProperty,
+  apiToggleVerifyProperty
+} from "../services/api";
 
 export const useProperties = () => {
-  const [properties, setProperties] = useState(() => {
-    const saved = localStorage.getItem("roomiematch_properties");
-    return saved ? JSON.parse(saved) : mockProperties;
-  });
+  const [properties, setProperties] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const fetchProperties = async (filters = {}) => {
+    try {
+      setLoading(true);
+      const res = await apiGetProperties(filters);
+      setProperties(res.properties);
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    localStorage.setItem("roomiematch_properties", JSON.stringify(properties));
-  }, [properties]);
+    fetchProperties();
+  }, []);
 
-  const addProperty = (ownerId, propData) => {
-    const newProperty = {
-      id: "p_" + Date.now(),
-      ownerId,
-      title: propData.title,
-      address: propData.address,
-      city: propData.city || "Metro City",
-      type: propData.type || "Apartment",
-      bedrooms: Number(propData.bedrooms) || 1,
-      bathrooms: Number(propData.bathrooms) || 1,
-      price: Number(propData.price) || 500,
-      deposit: Number(propData.deposit) || Number(propData.price) || 500,
-      description: propData.description || "",
-      isVerified: false, // Must be verified by admin
-      images: propData.images && propData.images.length > 0 
-        ? propData.images 
-        : ["https://lh3.googleusercontent.com/aida-public/AB6AXuCw198F3RReoAWQPDB6NBvw5ITvvjUJWnfgJ0h4eFG3yULmEEENUJT-eaYDrCdOKVlD-zLMi0WGnIVlaQhOKvcqs8lu9UcBbBH-Qe1i21rLIxCZxsvd59tEVBy6kSBNFxDMXhpJdY6rqmCtF8uQ3kFALY9GEdsaumK0Y7m5LtgKXTr63aJYRuft8TaU1PvS79p3tU2NCT402jvJrmqJjQaxpWNLjiUqcaZwwkmG1nC__PfFe0nsJVrHQEwrZ8nTT4STJg"],
-      amenities: propData.amenities || [],
-      rules: propData.rules || [],
-      availableFrom: propData.availableFrom || new Date().toISOString().split('T')[0],
-      status: "active"
-    };
-
-    setProperties(prev => [newProperty, ...prev]);
-    return newProperty;
+  const addProperty = async (ownerId, propData) => {
+    try {
+      const res = await apiAddProperty(propData);
+      setProperties((prev) => [res.property, ...prev]);
+      return res.property;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
   };
 
-  const editProperty = (propertyId, updatedFields) => {
-    setProperties(prev =>
-      prev.map(p => (p.id === propertyId ? { ...p, ...updatedFields } : p))
-    );
+  const editProperty = async (propertyId, updatedFields) => {
+    try {
+      const res = await apiEditProperty(propertyId, updatedFields);
+      setProperties((prev) =>
+        prev.map((p) => (p.id === propertyId ? res.property : p))
+      );
+      return res.property;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
   };
 
-  const deleteProperty = (propertyId) => {
-    setProperties(prev => prev.filter(p => p.id !== propertyId));
+  const deleteProperty = async (propertyId) => {
+    try {
+      await apiDeleteProperty(propertyId);
+      setProperties((prev) => prev.filter((p) => p.id !== propertyId));
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
   };
 
-  const verifyProperty = (propertyId) => {
-    setProperties(prev =>
-      prev.map(p => (p.id === propertyId ? { ...p, isVerified: true } : p))
-    );
+  const verifyProperty = async (propertyId, isVerified = true) => {
+    try {
+      await apiToggleVerifyProperty(propertyId, isVerified);
+      setProperties((prev) =>
+        prev.map((p) => (p.id === propertyId ? { ...p, isVerified } : p))
+      );
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
   };
 
   return {
     properties,
+    loading,
+    error,
     setProperties,
+    fetchProperties,
     addProperty,
     editProperty,
     deleteProperty,

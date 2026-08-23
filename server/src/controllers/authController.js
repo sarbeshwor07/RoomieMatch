@@ -190,7 +190,7 @@ async function verifyGoogleOtp(req, res) {
 
     // Retrieve pending Google auth
     const pending = await get(
-      "SELECT * FROM google_auth_pending WHERE id = ? AND expires_at > datetime('now')",
+      "SELECT * FROM google_auth_pending WHERE id = ? AND expires_at > NOW()",
       [pendingId]
     );
     if (!pending) {
@@ -248,7 +248,7 @@ async function resendOtp(req, res) {
     }
 
     const pending = await get(
-      "SELECT * FROM google_auth_pending WHERE id = ? AND expires_at > datetime('now')",
+      "SELECT * FROM google_auth_pending WHERE id = ? AND expires_at > NOW()",
       [pendingId]
     );
     if (!pending) {

@@ -30,8 +30,8 @@ export const TenantDashboard = () => {
     .filter(p => p.isVerified && p.status === "active")
     .slice(0, 3);
 
-  const handleChatWithRoommate = (roommateId) => {
-    const threadId = getOrCreateThread(roommateId);
+  const handleChatWithRoommate = async (roommateId) => {
+    const threadId = await getOrCreateThread(roommateId);
     navigate(`/user/messages?thread=${threadId}`);
   };
 
@@ -85,7 +85,7 @@ export const TenantDashboard = () => {
               {roommatesWithCompat.slice(0, 2).map((roommate) => (
                 <div key={roommate.id} className="bg-surface p-4 rounded-xl border border-outline-variant flex flex-col justify-between hover:shadow-md transition-shadow">
                   <div className="flex items-start gap-4">
-                    <Avatar src={roommate.avatar} name={roommate.name} size="lg" />
+                    <Avatar src={roommate.avatar || roommate.profile_image} name={roommate.name} size="lg" />
                     <div>
                       <h3 className="font-label-md text-label-md text-on-surface font-bold">
                         {roommate.name}

@@ -47,7 +47,7 @@ async function uploadProfileImage(req, res) {
     }
 
     const imageUrl = fileUrl("profiles", req.file.filename);
-    await run("UPDATE users SET profile_image = ?, updated_at = datetime('now') WHERE id = ?", [imageUrl, userId]);
+    await run("UPDATE users SET profile_image = ?, updated_at = NOW() WHERE id = ?", [imageUrl, userId]);
 
     return res.json({ imageUrl, message: "Profile image updated successfully." });
   } catch (err) {
@@ -63,7 +63,7 @@ async function deleteProfileImage(req, res) {
 
     if (existing?.profile_image) {
       deleteFile("profiles", path.basename(existing.profile_image));
-      await run("UPDATE users SET profile_image = NULL, updated_at = datetime('now') WHERE id = ?", [userId]);
+      await run("UPDATE users SET profile_image = NULL, updated_at = NOW() WHERE id = ?", [userId]);
     }
 
     return res.json({ message: "Profile image removed." });
@@ -93,13 +93,13 @@ async function uploadVerificationDoc(req, res) {
     const id = uuidv4();
     await run(
       `INSERT INTO verification_docs (id, user_id, document_path, document_type, status, submitted_at)
-       VALUES (?, ?, ?, ?, 'PENDING', datetime('now'))
-       ON CONFLICT(user_id) DO UPDATE SET
-         document_path = excluded.document_path,
-         document_type = excluded.document_type,
+       VALUES (?, ?, ?, ?, 'PENDING', NOW())
+       ON DUPLICATE KEY UPDATE
+         document_path = VALUES(document_path),
+         document_type = VALUES(document_type),
          status        = 'PENDING',
          rejection_reason = NULL,
-         submitted_at  = datetime('now'),
+         submitted_at  = NOW(),
          reviewed_at   = NULL,
          reviewed_by   = NULL`,
       [id, userId, docPath, docType]
@@ -173,11 +173,11 @@ async function approveVerification(req, res) {
     if (!doc) return res.status(404).json({ error: "No verification submission found." });
 
     await run(
-      `UPDATE verification_docs SET status = 'APPROVED', reviewed_at = datetime('now'), reviewed_by = ?, rejection_reason = NULL
+      `UPDATE verification_docs SET status = 'APPROVED', reviewed_at = NOW(), reviewed_by = ?, rejection_reason = NULL
        WHERE user_id = ?`,
       [req.user.id, userId]
     );
-    await run("UPDATE users SET is_verified = 1, updated_at = datetime('now') WHERE id = ?", [userId]);
+    await run("UPDATE users SET is_verified = 1, updated_at = NOW() WHERE id = ?", [userId]);
 
     return res.json({ message: "User verification approved." });
   } catch (err) {
@@ -194,11 +194,11 @@ async function rejectVerification(req, res) {
     if (!doc) return res.status(404).json({ error: "No verification submission found." });
 
     await run(
-      `UPDATE verification_docs SET status = 'REJECTED', reviewed_at = datetime('now'), reviewed_by = ?, rejection_reason = ?
+      `UPDATE verification_docs SET status = 'REJECTED', reviewed_at = NOW(), reviewed_by = ?, rejection_reason = ?
        WHERE user_id = ?`,
       [req.user.id, reason || "Document could not be verified.", userId]
     );
-    await run("UPDATE users SET is_verified = 0, updated_at = datetime('now') WHERE id = ?", [userId]);
+    await run("UPDATE users SET is_verified = 0, updated_at = NOW() WHERE id = ?", [userId]);
 
     return res.json({ message: "User verification rejected." });
   } catch (err) {

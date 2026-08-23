@@ -1,78 +1,55 @@
 /**
- * db.js — SQLite database singleton using sql.js (pure JavaScript, no native build).
- * The database is persisted to server/roomiematch.db on every write.
+ * db.js — MySQL database singleton using mysql2/promise.
+ * Connects to MySQL using environment variables.
  */
-const path = require("path");
-const fs = require("fs");
-const initSqlJs = require("sql.js");
+const mysql = require("mysql2/promise");
 
-const DB_PATH = path.resolve(__dirname, "../../roomiematch.db");
+let _pool = null;
 
-let _db = null;
+/** Load or create the MySQL pool. */
+function getPool() {
+  if (_pool) return _pool;
 
-/** Load or create the SQLite database file. */
-async function getDb() {
-  if (_db) return _db;
+  _pool = mysql.createPool({
+    host:             process.env.DB_HOST || "localhost",
+    user:             process.env.DB_USER || "root",
+    password:         process.env.DB_PASSWORD || "",
+    database:         process.env.DB_NAME || "roomiematch",
+    port:             Number(process.env.DB_PORT || 3306),
+    waitForConnections: true,
+    connectionLimit:  10,
+    queueLimit:       0,
+    // Automatically convert MySQL decimal/double/int to JS types
+    decimalNumbers:   true
+  });
 
-  const SQL = await initSqlJs();
-
-  if (fs.existsSync(DB_PATH)) {
-    const fileBuffer = fs.readFileSync(DB_PATH);
-    _db = new SQL.Database(fileBuffer);
-  } else {
-    _db = new SQL.Database();
-  }
-
-  return _db;
+  return _pool;
 }
 
-/** Persist the in-memory database to disk. Call after every write operation. */
-function saveDb() {
-  if (!_db) return;
-  const data = _db.export();
-  fs.writeFileSync(DB_PATH, Buffer.from(data));
-}
-
-/**
- * run — execute a write statement (INSERT / UPDATE / DELETE / CREATE).
- * @param {string} sql
- * @param {Array|Object} params
- */
+/** Execute a write statement (INSERT / UPDATE / DELETE / CREATE). */
 async function run(sql, params = []) {
-  const db = await getDb();
-  db.run(sql, params);
-  saveDb();
+  const pool = getPool();
+  const [result] = await pool.execute(sql, params);
+  return result;
 }
 
-/**
- * get — fetch a single row.
- */
+/** Fetch a single row. */
 async function get(sql, params = []) {
-  const db = await getDb();
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  if (stmt.step()) {
-    const row = stmt.getAsObject();
-    stmt.free();
-    return row;
-  }
-  stmt.free();
-  return null;
+  const pool = getPool();
+  const [rows] = await pool.execute(sql, params);
+  return rows.length > 0 ? rows[0] : null;
 }
 
-/**
- * all — fetch all matching rows.
- */
+/** Fetch all matching rows. */
 async function all(sql, params = []) {
-  const db = await getDb();
-  const results = [];
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  while (stmt.step()) {
-    results.push(stmt.getAsObject());
-  }
-  stmt.free();
-  return results;
+  const pool = getPool();
+  const [rows] = await pool.execute(sql, params);
+  return rows;
 }
 
-module.exports = { getDb, saveDb, run, get, all };
+/** Dummy function to prevent breakages of saveDb calls. */
+function saveDb() {
+  // No-op for MySQL
+}
+
+module.exports = { run, get, all, saveDb, getPool };

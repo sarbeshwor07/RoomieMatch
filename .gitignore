@@ -16,6 +16,13 @@ build/
 .env.production.local
 .env.*.local
 
+# Server env file contains DB passwords and JWT secrets — never commit
+server/.env
+
+# Keep the template files (no real secrets)
+!.env.example
+!.env.client
+
 # User-uploaded files — NEVER commit personal data
 server/uploads/
 uploads/

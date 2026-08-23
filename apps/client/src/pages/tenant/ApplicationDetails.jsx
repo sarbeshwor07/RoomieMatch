@@ -129,7 +129,7 @@ export const ApplicationDetails = () => {
               </div>
               <div className="flex gap-3 mt-4">
                 <Link
-                  to={`/tenant/properties/${application.propertyId}`}
+                  to={`/user/properties/${application.propertyId}`}
                   className="flex-1 bg-surface-container-high hover:bg-surface-variant text-primary font-label-md text-label-md py-2 rounded-lg transition-colors border border-outline-variant text-center"
                 >
                   View Listing

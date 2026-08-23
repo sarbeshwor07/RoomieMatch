@@ -2,11 +2,13 @@
  * api.js — Thin fetch wrapper for all RoomieMatch API calls.
  *
  * - Reads the JWT from localStorage (set by AuthContext on login).
- * - All requests go to the Express server at http://localhost:4000.
+ * - BASE_URL is set via VITE_API_URL environment variable.
+ *   Local dev:  set VITE_API_URL=http://localhost:4000/api  (in .env.client)
+ *   Production: set VITE_API_URL=https://your-railway-backend.up.railway.app/api
  * - Never exposes secrets or tokens in URLs.
  */
 
-const BASE_URL = "http://localhost:4000/api";
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 
 function getToken() {
   return localStorage.getItem("roomiematch_jwt") || null;
@@ -188,6 +190,219 @@ export async function apiDeletePropertyImage(imageId) {
 export async function apiSetPrimaryPropertyImage(imageId) {
   const res = await fetch(`${BASE_URL}/properties/images/${imageId}/primary`, {
     method: "PATCH",
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+// ── Properties CRUD ────────────────────────────────────────────────────────
+
+export async function apiGetProperties(filters = {}) {
+  const params = new URLSearchParams();
+  Object.keys(filters).forEach((key) => {
+    if (filters[key] !== undefined && filters[key] !== "") {
+      params.append(key, filters[key]);
+    }
+  });
+
+  const res = await fetch(`${BASE_URL}/properties?${params.toString()}`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiGetPropertyDetails(id) {
+  const res = await fetch(`${BASE_URL}/properties/${id}`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiAddProperty(data) {
+  const res = await fetch(`${BASE_URL}/properties`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data)
+  });
+  return handleResponse(res);
+}
+
+export async function apiEditProperty(id, data) {
+  const res = await fetch(`${BASE_URL}/properties/${id}`, {
+    method: "PUT",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data)
+  });
+  return handleResponse(res);
+}
+
+export async function apiDeleteProperty(id) {
+  const res = await fetch(`${BASE_URL}/properties/${id}`, {
+    method: "DELETE",
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiToggleVerifyProperty(id, isVerified) {
+  const res = await fetch(`${BASE_URL}/properties/${id}/verify`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ isVerified })
+  });
+  return handleResponse(res);
+}
+
+// ── Roommates ──────────────────────────────────────────────────────────────
+
+export async function apiGetRoommates() {
+  const res = await fetch(`${BASE_URL}/roommates`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+// ── Applications ───────────────────────────────────────────────────────────
+
+export async function apiGetApplications() {
+  const res = await fetch(`${BASE_URL}/applications`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiApplyForProperty(data) {
+  const res = await fetch(`${BASE_URL}/applications`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data)
+  });
+  return handleResponse(res);
+}
+
+export async function apiUpdateApplicationStatus(id, status) {
+  const res = await fetch(`${BASE_URL}/applications/${id}/status`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ status })
+  });
+  return handleResponse(res);
+}
+
+// ── Messages / Chat ────────────────────────────────────────────────────────
+
+export async function apiGetThreads() {
+  const res = await fetch(`${BASE_URL}/messages/threads`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiGetMessages(threadId) {
+  const res = await fetch(`${BASE_URL}/messages/threads/${threadId}`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiSendMessage(threadId, text) {
+  const res = await fetch(`${BASE_URL}/messages/threads/${threadId}`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ text })
+  });
+  return handleResponse(res);
+}
+
+export async function apiGetOrCreateThread(recipientId, propertyId = null) {
+  const res = await fetch(`${BASE_URL}/messages/threads`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ recipientId, propertyId })
+  });
+  return handleResponse(res);
+}
+
+// ── Admin ──────────────────────────────────────────────────────────────────
+
+export async function apiAdminGetUsers(filters = {}) {
+  const params = new URLSearchParams();
+  if (filters.search) params.append("search", filters.search);
+  if (filters.role)   params.append("role",   filters.role);
+  const res = await fetch(`${BASE_URL}/admin/users?${params.toString()}`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiAdminGetUser(id) {
+  const res = await fetch(`${BASE_URL}/admin/users/${id}`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiAdminDeleteUser(id) {
+  const res = await fetch(`${BASE_URL}/admin/users/${id}`, {
+    method: "DELETE",
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiAdminToggleUserVerification(id, isVerified) {
+  const res = await fetch(`${BASE_URL}/admin/users/${id}/verify`, {
+    method: "PATCH",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ isVerified })
+  });
+  return handleResponse(res);
+}
+
+export async function apiAdminGetStats() {
+  const res = await fetch(`${BASE_URL}/admin/stats`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+// ── Notifications ──────────────────────────────────────────────────────────
+
+export async function apiGetNotifications() {
+  const res = await fetch(`${BASE_URL}/notifications`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiMarkNotificationRead(id) {
+  const res = await fetch(`${BASE_URL}/notifications/${id}/read`, {
+    method: "PATCH",
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiMarkAllNotificationsRead() {
+  const res = await fetch(`${BASE_URL}/notifications/read-all`, {
+    method: "PATCH",
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+export async function apiDeleteNotification(id) {
+  const res = await fetch(`${BASE_URL}/notifications/${id}`, {
+    method: "DELETE",
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+}
+
+// ── Public user profile ────────────────────────────────────────────────────
+
+export async function apiGetUser(id) {
+  const res = await fetch(`${BASE_URL}/roommates/${id}`, {
     headers: authHeaders()
   });
   return handleResponse(res);

@@ -8,7 +8,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@shared/hooks/useAuth";
-import { apiUploadProfileImage } from "@shared/services/api";
+import { apiRegister, apiUploadProfileImage } from "@shared/services/api";
 import { SingleImageUpload } from "@shared/components/common/ImageUpload";
 
 export const RegisterPage = () => {
@@ -24,8 +24,8 @@ export const RegisterPage = () => {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const { register } = useAuth();
-  const navigate      = useNavigate();
+  const { loginWithToken } = useAuth();
+  const navigate            = useNavigate();
 
   // Preview selected image locally (no upload yet — happens after registration)
   const handleImageSelect = (file) => {
@@ -51,40 +51,38 @@ export const RegisterPage = () => {
 
     setLoading(true);
 
-    // 1. Register via existing localStorage-based AuthContext
-    const result = register({ name, email, password, role, phone });
-    if (!result.success) {
-      setLoading(false);
-      setError(result.message);
-      return;
-    }
+    try {
+      // 1. Register via real backend API
+      const data = await apiRegister(name, email, password, role, phone);
+      // data: { token, user }
+      loginWithToken(data.token, data.user);
 
-    // 2. If a profile image was selected, upload it to backend
-    //    This does NOT affect verification status — profile image is separate
-    if (profileImageFile) {
-      try {
-        // Store JWT from registration if available (for real-backend flow)
-        const data = await apiUploadProfileImage(profileImageFile);
-        // Update local user's avatar with the returned URL
-        if (data.imageUrl) {
-          // Persist into localStorage user object
-          const stored = localStorage.getItem("roomiematch_currentUser");
-          if (stored) {
-            const user = JSON.parse(stored);
-            user.avatar = `http://localhost:4000${data.imageUrl}`;
-            localStorage.setItem("roomiematch_currentUser", JSON.stringify(user));
+      // 2. If a profile image was selected, upload it to backend
+      if (profileImageFile) {
+        try {
+          const imgData = await apiUploadProfileImage(profileImageFile);
+          if (imgData.imageUrl) {
+            // Update the stored user object with the new avatar URL
+            const stored = localStorage.getItem("roomiematch_currentUser");
+            if (stored) {
+              const user = JSON.parse(stored);
+              user.avatar = `http://localhost:4000${imgData.imageUrl}`;
+              localStorage.setItem("roomiematch_currentUser", JSON.stringify(user));
+            }
           }
+        } catch {
+          // Non-fatal — profile image upload failure doesn't block registration
+          console.warn("Profile image upload failed — continuing without it");
         }
-      } catch {
-        // Non-fatal — profile image upload failure doesn't block registration
-        console.warn("Profile image upload failed — continuing without it");
       }
+
+      setSuccess("Registration successful! Redirecting...");
+      setLoading(false);
+      setTimeout(() => navigate("/user/dashboard"), 1200);
+    } catch (err) {
+      setError(err.message || "Registration failed. Please try again.");
+      setLoading(false);
     }
-
-    setSuccess("Registration successful! Redirecting...");
-    setLoading(false);
-
-    setTimeout(() => navigate("/user/dashboard"), 1200);
   };
 
   return (

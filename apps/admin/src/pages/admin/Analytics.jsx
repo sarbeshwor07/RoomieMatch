@@ -1,25 +1,44 @@
-import React, { useContext } from "react";
-import { AuthContext } from "@shared/context/AuthContext";
-import { useProperties } from "@shared/hooks/useProperties";
-import { useApplications } from "@shared/hooks/useApplications";
+import React, { useState, useEffect } from "react";
+import { apiAdminGetStats } from "@shared/services/api";
 
 export const Analytics = () => {
-  const { users } = useContext(AuthContext);
-  const { properties } = useProperties();
-  const { applications } = useApplications();
+  const [stats, setStats]     = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError]     = useState("");
 
-  const totalUsers = users.length;
-  const tenantsCount = users.filter((u) => u.role === "tenant").length;
-  const ownersCount = users.filter((u) => u.role === "owner").length;
-  const verifiedUsers = users.filter((u) => u.isVerified).length;
+  useEffect(() => {
+    apiAdminGetStats()
+      .then(setStats)
+      .catch((err) => setError(err.message || "Failed to load stats."))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const totalProperties = properties.length;
-  const activeProperties = properties.filter((p) => p.status === "active").length;
-  const verifiedProperties = properties.filter((p) => p.isVerified).length;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24 text-on-surface-variant gap-2">
+        <span className="material-symbols-outlined text-[24px] animate-spin">progress_activity</span>
+        Loading analytics...
+      </div>
+    );
+  }
 
-  const totalApps = applications.length;
-  const approvedApps = applications.filter((a) => a.status === "approved").length;
-  const pendingApps = applications.filter((a) => a.status === "pending").length;
+  if (error) {
+    return (
+      <div className="bg-error-container/20 border border-error/40 text-error p-4 rounded-xl text-sm flex items-center gap-2">
+        <span className="material-symbols-outlined text-sm">warning</span>
+        {error}
+      </div>
+    );
+  }
+
+  const totalUsers        = stats?.users?.total ?? 0;
+  const verifiedUsers     = stats?.users?.verified ?? 0;
+  const totalProperties   = stats?.properties?.total ?? 0;
+  const activeProperties  = stats?.properties?.active ?? 0;
+  const verifiedProps     = stats?.properties?.verified ?? 0;
+  const totalApps         = stats?.applications?.total ?? 0;
+  const pendingApps       = stats?.applications?.byStatus?.pending ?? 0;
+  const approvedApps      = stats?.applications?.byStatus?.approved ?? 0;
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -30,8 +49,9 @@ export const Analytics = () => {
         </p>
       </div>
 
-      {/* Numerical Metrics Summary */}
+      {/* Numerical Metrics */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
         <div className="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm space-y-4">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold">User Registrations</h2>
           <div className="space-y-2 text-body-md text-on-surface-variant">
@@ -40,18 +60,28 @@ export const Analytics = () => {
               <span className="font-bold text-on-surface">{totalUsers}</span>
             </div>
             <div className="flex justify-between">
-              <span>Student Tenants</span>
-              <span className="font-bold text-on-surface">{tenantsCount}</span>
+              <span>Verified Users</span>
+              <span className="font-bold text-on-surface">{verifiedUsers}</span>
             </div>
             <div className="flex justify-between">
-              <span>Registered Landlords</span>
-              <span className="font-bold text-on-surface">{ownersCount}</span>
+              <span>Pending Verifications</span>
+              <span className="font-bold text-on-surface">{stats?.verifications?.pending ?? 0}</span>
             </div>
-            <div className="flex justify-between pt-2 border-t">
+            <div className="flex justify-between pt-2 border-t border-outline-variant/60">
               <span>Verification Rate</span>
               <span className="font-bold text-secondary">
                 {Math.round((verifiedUsers / (totalUsers || 1)) * 100)}%
               </span>
+            </div>
+          </div>
+
+          {/* Simple verification bar */}
+          <div className="mt-2">
+            <div className="w-full bg-surface-container-high rounded-full h-2">
+              <div
+                className="bg-secondary h-2 rounded-full transition-all"
+                style={{ width: `${Math.round((verifiedUsers / (totalUsers || 1)) * 100)}%` }}
+              />
             </div>
           </div>
         </div>
@@ -69,70 +99,106 @@ export const Analytics = () => {
             </div>
             <div className="flex justify-between">
               <span>Verified Properties</span>
-              <span className="font-bold text-on-surface">{verifiedProperties}</span>
+              <span className="font-bold text-on-surface">{verifiedProps}</span>
             </div>
-            <div className="flex justify-between pt-2 border-t">
+            <div className="flex justify-between pt-2 border-t border-outline-variant/60">
               <span>Verification Rate</span>
               <span className="font-bold text-secondary">
-                {Math.round((verifiedProperties / (totalProperties || 1)) * 100)}%
+                {Math.round((verifiedProps / (totalProperties || 1)) * 100)}%
               </span>
+            </div>
+          </div>
+          <div className="mt-2">
+            <div className="w-full bg-surface-container-high rounded-full h-2">
+              <div
+                className="bg-secondary h-2 rounded-full transition-all"
+                style={{ width: `${Math.round((verifiedProps / (totalProperties || 1)) * 100)}%` }}
+              />
             </div>
           </div>
         </div>
 
         <div className="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm space-y-4">
-          <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold">Application funnel</h2>
+          <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold">Application Funnel</h2>
           <div className="space-y-2 text-body-md text-on-surface-variant">
             <div className="flex justify-between">
-              <span>Applications Submitted</span>
+              <span>Total Submitted</span>
               <span className="font-bold text-on-surface">{totalApps}</span>
             </div>
             <div className="flex justify-between">
-              <span>Approved Applications</span>
+              <span>Approved</span>
               <span className="font-bold text-on-surface">{approvedApps}</span>
             </div>
             <div className="flex justify-between">
-              <span>Pending Reviews</span>
+              <span>Pending Review</span>
               <span className="font-bold text-on-surface">{pendingApps}</span>
             </div>
-            <div className="flex justify-between pt-2 border-t">
-              <span>Lease Conversion Rate</span>
+            <div className="flex justify-between pt-2 border-t border-outline-variant/60">
+              <span>Conversion Rate</span>
               <span className="font-bold text-secondary">
                 {Math.round((approvedApps / (totalApps || 1)) * 100)}%
               </span>
             </div>
           </div>
+          <div className="mt-2">
+            <div className="w-full bg-surface-container-high rounded-full h-2">
+              <div
+                className="bg-secondary h-2 rounded-full transition-all"
+                style={{ width: `${Math.round((approvedApps / (totalApps || 1)) * 100)}%` }}
+              />
+            </div>
+          </div>
         </div>
+
       </section>
 
-      {/* Visual representation of data distributions */}
-      <section className="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm space-y-6">
-        <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold">Growth Trends</h2>
-        <div className="h-64 flex items-end gap-3 justify-between px-6 pt-6 border-b border-l border-outline-variant">
-          {/* Mock Bar chart */}
-          {[
-            { month: "Jan", val: 30 },
-            { month: "Feb", val: 45 },
-            { month: "Mar", val: 60 },
-            { month: "Apr", val: 55 },
-            { month: "May", val: 80 },
-            { month: "Jun", val: 95 },
-            { month: "Jul", val: 120 },
-            { month: "Aug", val: 150 }
-          ].map((bar, i) => (
-            <div key={i} className="flex-1 flex flex-col items-center gap-2 group">
-              <span className="text-[10px] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                {bar.val} users
-              </span>
-              <div
-                className="w-full bg-primary-container hover:bg-primary transition-colors rounded-t-md"
-                style={{ height: `${(bar.val / 150) * 160}px` }}
-              ></div>
-              <span className="text-xs font-semibold text-outline-variant mt-2">{bar.month}</span>
+      {/* Role distribution */}
+      <section className="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant shadow-sm">
+        <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold mb-6">
+          User Distribution by Role
+        </h2>
+        <div className="flex flex-wrap gap-6">
+          {Object.entries(stats?.users?.byRole || {}).map(([role, count]) => (
+            <div key={role} className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-primary" />
+              <span className="capitalize font-semibold text-on-surface">{role}</span>
+              <span className="text-on-surface-variant text-sm font-bold">({count})</span>
             </div>
           ))}
         </div>
+
+        {/* Bar chart — live proportional bars based on real data */}
+        <div className="mt-6">
+          <div className="h-48 flex items-end gap-4 px-4 pb-0 border-b border-l border-outline-variant">
+            {[
+              { label: "Users",        val: totalUsers,       color: "bg-primary" },
+              { label: "Verified",     val: verifiedUsers,    color: "bg-secondary" },
+              { label: "Properties",   val: totalProperties,  color: "bg-tertiary" },
+              { label: "Active Props", val: activeProperties, color: "bg-secondary-container" },
+              { label: "Applications", val: totalApps,        color: "bg-primary-container" },
+              { label: "Approved",     val: approvedApps,     color: "bg-surface-tint" }
+            ].map((bar) => {
+              const maxVal = Math.max(totalUsers, totalProperties, totalApps, 1);
+              const heightPct = Math.max((bar.val / maxVal) * 160, 4);
+              return (
+                <div key={bar.label} className="flex-1 flex flex-col items-center gap-1 group">
+                  <span className="text-[10px] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                    {bar.val}
+                  </span>
+                  <div
+                    className={`w-full ${bar.color} hover:opacity-80 transition-opacity rounded-t`}
+                    style={{ height: `${heightPct}px` }}
+                  />
+                  <span className="text-[9px] font-semibold text-outline-variant mt-1 text-center leading-tight">
+                    {bar.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </section>
+
     </div>
   );
 };

@@ -42,7 +42,7 @@ export const Favorites = () => {
           {favoritedProps.map((prop) => (
             <Link
               key={prop.id}
-              to={`/tenant/properties/${prop.id}`}
+              to={`/user/properties/${prop.id}`}
               className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow relative group"
             >
               <div className="relative h-48 w-full bg-surface-container">

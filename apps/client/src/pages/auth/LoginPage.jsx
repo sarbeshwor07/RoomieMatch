@@ -13,7 +13,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@shared/hooks/useAuth";
-import { apiGoogleAuth } from "@shared/services/api";
+import { apiLogin, apiGoogleAuth } from "@shared/services/api";
 
 export const LoginPage = () => {
   const [email, setEmail]     = useState("");
@@ -22,9 +22,9 @@ export const LoginPage = () => {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { login, logout } = useAuth();
-  const navigate          = useNavigate();
-  const [searchParams]    = useSearchParams();
+  const { loginWithToken } = useAuth();
+  const navigate           = useNavigate();
+  const [searchParams]     = useSearchParams();
 
   // ── Load the Google Sign-In script ────────────────────────────────────────
   useEffect(() => {
@@ -73,22 +73,22 @@ export const LoginPage = () => {
     e.preventDefault();
     setError("");
     setLoading(true);
-
-    setTimeout(() => {
-      const result = login(email, password);
-      setLoading(false);
-      if (result.success) {
-        if (result.user.role === "admin") {
-          logout();
-          setError("Admin accounts sign in on the admin panel (port 5174).");
-        } else {
-          const redirect = searchParams.get("redirect");
-          navigate(redirect || "/user/dashboard");
-        }
-      } else {
-        setError(result.message);
+    try {
+      const data = await apiLogin(email, password);
+      // data: { token, user }
+      if (data.user.role === "admin") {
+        setError("Admin accounts sign in on the admin panel (port 5174).");
+        setLoading(false);
+        return;
       }
-    }, 600);
+      loginWithToken(data.token, data.user);
+      const redirect = searchParams.get("redirect");
+      navigate(redirect || "/user/dashboard");
+    } catch (err) {
+      setError(err.message || "Invalid email or password.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;

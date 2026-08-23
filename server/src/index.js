@@ -9,8 +9,14 @@ const helmet     = require("helmet");
 const path       = require("path");
 const { initDatabase } = require("./database/init");
 
-const authRoutes   = require("./routes/authRoutes");
-const uploadRoutes = require("./routes/uploadRoutes");
+const authRoutes        = require("./routes/authRoutes");
+const uploadRoutes      = require("./routes/uploadRoutes");
+const propertyRoutes    = require("./routes/propertyRoutes");
+const roommateRoutes    = require("./routes/roommateRoutes");
+const applicationRoutes = require("./routes/applicationRoutes");
+const messageRoutes     = require("./routes/messageRoutes");
+const adminRoutes       = require("./routes/adminRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 const app  = express();
 const PORT = process.env.PORT || 4000;
@@ -46,8 +52,14 @@ app.use("/api/uploads/profiles",   express.static(path.resolve(__dirname, "../up
 app.use("/api/uploads/properties", express.static(path.resolve(__dirname, "../uploads/properties")));
 
 // ── API Routes ─────────────────────────────────────────────────────────────
-app.use("/api/auth",    authRoutes);
-app.use("/api",         uploadRoutes);
+app.use("/api/auth",          authRoutes);
+app.use("/api",               uploadRoutes);
+app.use("/api/properties",    propertyRoutes);
+app.use("/api/roommates",     roommateRoutes);
+app.use("/api/applications",  applicationRoutes);
+app.use("/api/messages",      messageRoutes);
+app.use("/api/admin",         adminRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // ── Health check ───────────────────────────────────────────────────────────
 app.get("/api/health", (_req, res) => {

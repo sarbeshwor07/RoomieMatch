@@ -31,8 +31,8 @@ export const OwnerApplications = () => {
     return properties.find((p) => p.id === propId)?.title || "Unknown Property";
   };
 
-  const handleChat = (tenantId) => {
-    const threadId = getOrCreateThread(tenantId);
+  const handleChat = async (tenantId) => {
+    const threadId = await getOrCreateThread(tenantId);
     navigate(`/user/messages?thread=${threadId}`);
   };
 

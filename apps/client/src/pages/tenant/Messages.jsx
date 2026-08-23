@@ -1,20 +1,42 @@
-import React, { useState, useContext, useEffect, useRef } from "react";
+import React, { useState, useContext, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AuthContext } from "@shared/context/AuthContext";
 import { useMessages } from "@shared/hooks/useMessages";
 import { useProperties } from "@shared/hooks/useProperties";
+import { apiGetUser } from "@shared/services/api";
 import Avatar from "@shared/components/common/Avatar";
 import Button from "@shared/components/common/Button";
 
 export const Messages = () => {
-  const { currentUser, users } = useContext(AuthContext);
+  const { currentUser } = useContext(AuthContext);
   const { threads, getThread, sendMessage } = useMessages();
   const { properties } = useProperties();
   const [searchParams, setSearchParams] = useSearchParams();
-  
+
   const [activeThreadId, setActiveThreadId] = useState("");
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef(null);
+
+  // Cache of user profiles fetched from the API { userId: userObj }
+  const [userCache, setUserCache] = useState({});
+
+  // Fetch a user by id, using cache to avoid duplicate requests
+  const fetchUser = useCallback(async (userId) => {
+    if (!userId || userCache[userId]) return;
+    try {
+      const data = await apiGetUser(userId);
+      setUserCache((prev) => ({ ...prev, [userId]: data.user }));
+    } catch {
+      setUserCache((prev) => ({ ...prev, [userId]: { id: userId, name: "User", profile_image: null } }));
+    }
+  }, [userCache]);
+
+  // Pre-fetch all participants whenever threads change
+  useEffect(() => {
+    const allParticipants = threads.flatMap((t) => t.participants || []);
+    const unique = [...new Set(allParticipants)].filter((uid) => uid !== currentUser?.id);
+    unique.forEach(fetchUser);
+  }, [threads, currentUser?.id]);
 
   // Check URL query parameter 'thread' on load
   useEffect(() => {
@@ -42,8 +64,8 @@ export const Messages = () => {
   };
 
   const getRecipient = (thread) => {
-    const otherId = thread.participants.find((p) => p !== currentUser?.id);
-    return users.find((u) => u.id === otherId);
+    const otherId = (thread.participants || []).find((p) => p !== currentUser?.id);
+    return otherId ? (userCache[otherId] || { id: otherId, name: "User", profile_image: null }) : null;
   };
 
   const getPropertyInfo = (thread) => {
@@ -80,7 +102,7 @@ export const Messages = () => {
                     isSel ? "bg-primary-container/20 border-r-4 border-primary" : "hover:bg-surface-container-low"
                   }`}
                 >
-                  <Avatar src={recipient?.avatar} name={recipient?.name} size="md" />
+                  <Avatar src={recipient?.avatar || recipient?.profile_image} name={recipient?.name} size="md" />
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-baseline">
                       <span className="font-label-md text-label-md text-on-surface font-bold truncate">
@@ -114,7 +136,7 @@ export const Messages = () => {
             <div className="px-6 py-3 border-b border-outline-variant bg-surface-container-lowest flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Avatar
-                  src={getRecipient(activeThread)?.avatar}
+                  src={getRecipient(activeThread)?.avatar || getRecipient(activeThread)?.profile_image}
                   name={getRecipient(activeThread)?.name}
                   size="md"
                 />

@@ -112,7 +112,7 @@ async function verifyOtp(email, submittedOtp) {
 
   // Mark as used
   await run(
-    "UPDATE otp_verifications SET verified = 1, verified_at = datetime('now') WHERE id = ?",
+    "UPDATE otp_verifications SET verified = 1, verified_at = NOW() WHERE id = ?",
     [record.id]
   );
 

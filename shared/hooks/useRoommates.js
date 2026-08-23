@@ -1,18 +1,29 @@
-import { useContext } from "react";
+import { useState, useEffect, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
+import { apiGetRoommates } from "../services/api";
 import { mockRoommates } from "../data/mockRoommates";
 
 export const useRoommates = () => {
-  const { users, currentUser } = useContext(AuthContext);
+  const { currentUser } = useContext(AuthContext);
+  const [candidates, setCandidates] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // Return all tenant users except the active user
-  const candidates = users.filter(
-    user => user.role === "tenant" && user.id !== currentUser?.id
-  );
+  useEffect(() => {
+    const fetchRoommates = async () => {
+      try {
+        const res = await apiGetRoommates();
+        setCandidates(res.roommates);
+      } catch (err) {
+        console.error("Failed to fetch roommates:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchRoommates();
+  }, []);
 
-  // Compute or retrieve precomputed compatibility
   const getCompatibility = (roommateId) => {
-    // Check if pre-configured
+    // Check if pre-configured in mockRoommates for demo
     const precomputed = mockRoommates.find(r => r.userId === roommateId);
     if (precomputed) return precomputed;
 
@@ -20,7 +31,7 @@ export const useRoommates = () => {
     if (!currentUser) return { compatibilityScore: 70, matchingPreferences: [], mismatchPreferences: [] };
 
     const uPref = currentUser.preferences || {};
-    const rUser = users.find(u => u.id === roommateId);
+    const rUser = candidates.find(u => u.id === roommateId);
     const rPref = rUser?.preferences || {};
 
     let matchCount = 0;
@@ -65,6 +76,7 @@ export const useRoommates = () => {
 
   return {
     candidates,
+    loading,
     getCompatibility
   };
 };

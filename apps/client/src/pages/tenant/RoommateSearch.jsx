@@ -131,7 +131,7 @@ export const RoommateSearch = () => {
           {filteredRoommates.map((item) => (
             <Link
               key={item.id}
-              to={`/tenant/roommates/${item.id}`}
+              to={`/user/roommates/${item.id}`}
               className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col justify-between hover:shadow-md transition-shadow relative group"
             >
               {/* Score Badge */}

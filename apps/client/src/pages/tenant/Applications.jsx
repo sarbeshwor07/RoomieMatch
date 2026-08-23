@@ -84,7 +84,7 @@ export const Applications = () => {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <Link to={`/tenant/applications/${app.id}`}>
+                    <Link to={`/user/applications/${app.id}`}>
                       <Button variant="outline" className="px-4 py-2">
                         View Details
                       </Button>

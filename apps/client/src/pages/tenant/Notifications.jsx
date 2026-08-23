@@ -16,9 +16,9 @@ export const Notifications = () => {
     if (notif.type === "message" && notif.referenceId) {
       navigate(`/user/messages?thread=${notif.referenceId}`);
     } else if (notif.type === "application" && notif.referenceId) {
-      navigate(`/tenant/applications`);
+      navigate(`/user/applications`);
     } else if (notif.type === "verification") {
-      navigate(`/tenant/verification`);
+      navigate(`/user/verification`);
     }
   };
 

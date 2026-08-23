@@ -1,0 +1,9 @@
+{
+  "buildCommand": "npm run build:admin",
+  "outputDirectory": "dist/admin",
+  "installCommand": "npm install",
+  "framework": null,
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

@@ -17,10 +17,10 @@ export const Footer = () => {
           <Link to="/" className="hover:text-primary transition-colors">
             Home
           </Link>
-          <Link to="/tenant/roommates" className="hover:text-primary transition-colors">
+          <Link to="/user/roommates" className="hover:text-primary transition-colors">
             Find Roommates
           </Link>
-          <Link to="/tenant/properties" className="hover:text-primary transition-colors">
+          <Link to="/user/properties" className="hover:text-primary transition-colors">
             Properties
           </Link>
           <a href="#" className="hover:text-primary transition-colors">

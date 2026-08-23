@@ -7,100 +7,57 @@ import Select from "@shared/components/common/Select";
 import EmptyState from "@shared/components/common/EmptyState";
 
 export const PropertySearch = () => {
-  const { properties } = useProperties();
+  const { fetchProperties, properties, loading } = useProperties();
   const { currentUser, updateProfile } = useContext(AuthContext);
   const [searchParams] = useSearchParams();
 
-  // Search & Filters state
-  const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [type, setType] = useState("");
-  const [bedrooms, setBedrooms] = useState("");
+  const [search, setSearch]                   = useState(searchParams.get("search") || "");
+  const [maxPrice, setMaxPrice]               = useState("");
+  const [type, setType]                       = useState("");
+  const [bedrooms, setBedrooms]               = useState("");
   const [selectedAmenities, setSelectedAmenities] = useState([]);
 
-  // Check URL query parameters on load
+  // Sync URL search param on mount
   useEffect(() => {
     const urlQuery = searchParams.get("search");
-    if (urlQuery) {
-      setSearch(urlQuery);
-    }
+    if (urlQuery) setSearch(urlQuery);
   }, [searchParams]);
 
+  // Re-fetch from backend when server-side filters change (debounced)
+  useEffect(() => {
+    const filters = {};
+    if (search)    filters.search = search;
+    if (maxPrice)  filters.maxPrice = maxPrice;
+    if (type)      filters.type = type;
+    if (bedrooms && bedrooms !== "3+") filters.bedrooms = bedrooms;
+    if (bedrooms === "3+") filters.bedrooms = 3;
+
+    const t = setTimeout(() => fetchProperties(filters), 350);
+    return () => clearTimeout(t);
+  }, [search, maxPrice, type, bedrooms]);
+
   const toggleAmenity = (amenity) => {
-    if (selectedAmenities.includes(amenity)) {
-      setSelectedAmenities(prev => prev.filter(a => a !== amenity));
-    } else {
-      setSelectedAmenities(prev => [...prev, amenity]);
-    }
+    setSelectedAmenities((prev) =>
+      prev.includes(amenity) ? prev.filter((a) => a !== amenity) : [...prev, amenity]
+    );
   };
 
   const handleFavoriteToggle = (propId, e) => {
     e.preventDefault();
     e.stopPropagation();
-    
     if (!currentUser) return;
-    
     const favs = currentUser.favorites || [];
-    const isFav = favs.includes(propId);
-    
-    let newFavs;
-    if (isFav) {
-      newFavs = favs.filter(id => id !== propId);
-    } else {
-      newFavs = [...favs, propId];
-    }
-    
-    updateProfile({ favorites: newFavs });
+    updateProfile({ favorites: favs.includes(propId) ? favs.filter((id) => id !== propId) : [...favs, propId] });
   };
 
-  const isFavorite = (propId) => {
-    return (currentUser?.favorites || []).includes(propId);
-  };
+  const isFavorite = (propId) => (currentUser?.favorites || []).includes(propId);
 
-  // Filter logic
-  const filteredProperties = properties.filter((p) => {
-    if (p.status !== "active") return false;
-    
-    // Text search (Title, address, description, city)
-    if (search) {
-      const q = search.toLowerCase();
-      const matchText =
-        p.title.toLowerCase().includes(q) ||
-        p.address.toLowerCase().includes(q) ||
-        p.city.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q);
-      if (!matchText) return false;
-    }
-    
-    // Max price
-    if (maxPrice && p.price > Number(maxPrice)) {
-      return false;
-    }
-    
-    // Property type
-    if (type && p.type !== type) {
-      return false;
-    }
-    
-    // Bedrooms
-    if (bedrooms) {
-      if (bedrooms === "3+") {
-        if (p.bedrooms < 3) return false;
-      } else if (p.bedrooms !== Number(bedrooms)) {
-        if (!(bedrooms === "1" && p.type.toLowerCase() === "studio")) {
-          return false;
-        }
-      }
-    }
-    
-    // Amenities
-    if (selectedAmenities.length > 0) {
-      const hasAll = selectedAmenities.every(a => p.amenities.includes(a));
-      if (!hasAll) return false;
-    }
-    
-    return true;
-  });
+  // Amenity filter is client-side (server doesn't support multi-amenity filter)
+  const filteredProperties = selectedAmenities.length > 0
+    ? properties.filter((p) =>
+        selectedAmenities.every((a) => (p.amenities || []).includes(a))
+      )
+    : properties;
 
   const amenitiesList = [
     "Wifi",
@@ -192,7 +149,12 @@ export const PropertySearch = () => {
       </section>
 
       {/* Properties Display */}
-      {filteredProperties.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-16 text-on-surface-variant gap-2">
+          <span className="material-symbols-outlined text-[24px] animate-spin">progress_activity</span>
+          Loading properties...
+        </div>
+      ) : filteredProperties.length === 0 ? (
         <EmptyState
           icon="home"
           title="No rentals match your filters"
@@ -211,7 +173,7 @@ export const PropertySearch = () => {
           {filteredProperties.map((prop) => (
             <Link
               key={prop.id}
-              to={`/tenant/properties/${prop.id}`}
+              to={`/user/properties/${prop.id}`}
               className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow relative group"
             >
               {/* Card Image */}

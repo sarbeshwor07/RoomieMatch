@@ -8,25 +8,24 @@ import EmptyState from "@shared/components/common/EmptyState";
 
 export const MyProperties = () => {
   const { currentUser } = useContext(AuthContext);
-  const { properties, setProperties, deleteProperty } = useProperties();
+  const { properties, editProperty, deleteProperty } = useProperties();
 
   const myProperties = properties.filter((p) => p.ownerId === currentUser?.id);
 
-  const toggleStatus = (propId) => {
-    setProperties((prev) =>
-      prev.map((p) => {
-        if (p.id === propId) {
-          const nextStatus = p.status === "active" ? "inactive" : "active";
-          return { ...p, status: nextStatus };
-        }
-        return p;
-      })
-    );
+  const toggleStatus = async (propId, currentStatus) => {
+    try {
+      await editProperty(propId, { status: currentStatus === "active" ? "inactive" : "active" });
+    } catch (err) {
+      alert(err.message || "Failed to update status.");
+    }
   };
 
-  const handleDelete = (propId) => {
-    if (window.confirm("Are you sure you want to delete this property listing? This cannot be undone.")) {
-      deleteProperty(propId);
+  const handleDelete = async (propId) => {
+    if (!window.confirm("Delete this property listing? This cannot be undone.")) return;
+    try {
+      await deleteProperty(propId);
+    } catch (err) {
+      alert(err.message || "Failed to delete property.");
     }
   };
 
@@ -119,7 +118,7 @@ export const MyProperties = () => {
                       <span className="material-symbols-outlined text-[20px]">visibility</span>
                     </Link>
                     <button
-                      onClick={() => toggleStatus(prop.id)}
+                      onClick={() => toggleStatus(prop.id, prop.status)}
                       className={`p-2 border rounded-lg transition-colors ${
                         prop.status === "active"
                           ? "border-outline text-outline hover:bg-surface-container-high"

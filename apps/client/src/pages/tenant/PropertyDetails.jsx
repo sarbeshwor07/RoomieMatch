@@ -1,10 +1,11 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useProperties } from "@shared/hooks/useProperties";
 import { useApplications } from "@shared/hooks/useApplications";
 import { useMessages } from "@shared/hooks/useMessages";
 import { AuthContext } from "@shared/context/AuthContext";
 import { mockReviews } from "@shared/data/mockReviews";
+import { apiGetUser } from "@shared/services/api";
 import Avatar from "@shared/components/common/Avatar";
 import Rating from "@shared/components/common/Rating";
 import Button from "@shared/components/common/Button";
@@ -17,13 +18,22 @@ export const PropertyDetails = () => {
   const { properties } = useProperties();
   const { applyForProperty } = useApplications();
   const { getOrCreateThread } = useMessages();
-  const { currentUser, users, updateProfile } = useContext(AuthContext);
+  const { currentUser, updateProfile } = useContext(AuthContext);
 
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [appMessage, setAppMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [landlord, setLandlord] = useState(null);
 
   const property = properties.find((p) => p.id === id);
+
+  // Fetch landlord from real API when property loads
+  useEffect(() => {
+    if (!property?.ownerId) return;
+    apiGetUser(property.ownerId)
+      .then((data) => setLandlord(data.user))
+      .catch(() => setLandlord(null));
+  }, [property?.ownerId]);
 
   if (!property) {
     return (
@@ -41,8 +51,6 @@ export const PropertyDetails = () => {
       </div>
     );
   }
-
-  const landlord = users.find((u) => u.id === property.ownerId);
 
   // Reviews for this property
   const propReviews = mockReviews.filter((r) => r.propertyId === property.id);
@@ -65,20 +73,18 @@ export const PropertyDetails = () => {
     updateProfile({ favorites: newFavs });
   };
 
-  const handleMessageOwner = () => {
+  const handleMessageOwner = async () => {
     if (!currentUser) return;
-    const threadId = getOrCreateThread(property.ownerId, property.id);
+    const threadId = await getOrCreateThread(property.ownerId, property.id);
     navigate(`/user/messages?thread=${threadId}`);
   };
 
-  const handleApplySubmit = (e) => {
+  const handleApplySubmit = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
-
     setLoading(true);
-
-    setTimeout(() => {
-      const result = applyForProperty(
+    try {
+      const result = await applyForProperty(
         currentUser.id,
         currentUser.name,
         property.id,
@@ -86,17 +92,17 @@ export const PropertyDetails = () => {
         property.ownerId,
         appMessage
       );
-
-      setLoading(false);
       setIsApplyModalOpen(false);
-
       if (result.success) {
-        alert("Application submitted successfully!");
         navigate("/user/applications");
       } else {
-        alert(result.message);
+        alert(result.message || "Failed to submit application.");
       }
-    }, 800);
+    } catch (err) {
+      alert(err.message || "Failed to submit application.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -262,7 +268,7 @@ export const PropertyDetails = () => {
             </h3>
             
             <div className="flex flex-col items-center gap-3 mb-6">
-              <Avatar src={landlord?.avatar} name={landlord?.name || "Landlord"} size="xl" />
+              <Avatar src={landlord?.avatar || landlord?.profile_image} name={landlord?.name || "Landlord"} size="xl" />
               <div>
                 <h4 className="font-headline-sm text-headline-sm text-on-surface font-bold">
                   {landlord?.name || "Sarah Jenkins"}
